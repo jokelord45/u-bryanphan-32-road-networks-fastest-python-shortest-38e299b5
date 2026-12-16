@@ -44,8 +44,12 @@ def main():
         end = i + 3 * m
         weights = nums[i + 2:end:3]
         adj = [[] for _ in range(n)]
+        # Bind each list's append once: the build loop is the hottest
+        # Python-level loop on dense maps, and this skips an attribute
+        # lookup per road.
+        appends = [edges.append for edges in adj]
         for u, v, w in zip(nums[i:end:3], nums[i + 1:end:3], weights):
-            adj[u].append((v << 20) | w)
+            appends[u]((v << 20) | w)
         i = end
 
         dist = [10 ** 18] * n
@@ -72,6 +76,12 @@ def main():
                         continue
                     count += 1
                     total += d
+                    if count == n:
+                        # Every node settled: stale bucket entries left
+                        # behind cannot change the answer, so stop
+                        # instead of draining them distance by distance.
+                        pending = 0
+                        break
                     for e in adj[u]:
                         v = e >> 20
                         w = e & 1048575
